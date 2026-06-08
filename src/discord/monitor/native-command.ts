@@ -897,7 +897,9 @@ async function handleDiscordModelPickerInteraction(
         scope: preferenceScope,
         modelRef: resolvedModelRef,
         limit: 5,
-      }).catch(() => undefined);
+      }).catch((err) => {
+        log.debug("failed to record model picker recent model", { error: String(err) });
+      });
     }
 
     await safeDiscordInteractionCall("model picker follow-up", () =>

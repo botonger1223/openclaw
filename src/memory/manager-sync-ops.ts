@@ -696,14 +696,24 @@ export abstract class MemoryManagerSyncOps {
             `DELETE FROM ${VECTOR_TABLE} WHERE id IN (SELECT id FROM chunks WHERE path = ? AND source = ?)`,
           )
           .run(stale.path, "memory");
-      } catch {}
+      } catch (err) {
+        log.debug("memory sync: failed to delete stale vector rows", {
+          path: stale.path,
+          error: String(err),
+        });
+      }
       this.db.prepare(`DELETE FROM chunks WHERE path = ? AND source = ?`).run(stale.path, "memory");
       if (this.fts.enabled && this.fts.available) {
         try {
           this.db
             .prepare(`DELETE FROM ${FTS_TABLE} WHERE path = ? AND source = ? AND model = ?`)
             .run(stale.path, "memory", this.provider.model);
-        } catch {}
+        } catch (err) {
+          log.debug("memory sync: failed to delete stale FTS rows", {
+            path: stale.path,
+            error: String(err),
+          });
+        }
       }
     }
   }
@@ -801,7 +811,12 @@ export abstract class MemoryManagerSyncOps {
             `DELETE FROM ${VECTOR_TABLE} WHERE id IN (SELECT id FROM chunks WHERE path = ? AND source = ?)`,
           )
           .run(stale.path, "sessions");
-      } catch {}
+      } catch (err) {
+        log.debug("memory sync: failed to delete stale session vector rows", {
+          path: stale.path,
+          error: String(err),
+        });
+      }
       this.db
         .prepare(`DELETE FROM chunks WHERE path = ? AND source = ?`)
         .run(stale.path, "sessions");
@@ -810,7 +825,12 @@ export abstract class MemoryManagerSyncOps {
           this.db
             .prepare(`DELETE FROM ${FTS_TABLE} WHERE path = ? AND source = ? AND model = ?`)
             .run(stale.path, "sessions", this.provider.model);
-        } catch {}
+        } catch (err) {
+          log.debug("memory sync: failed to delete stale session FTS rows", {
+            path: stale.path,
+            error: String(err),
+          });
+        }
       }
     }
   }
@@ -1095,7 +1115,11 @@ export abstract class MemoryManagerSyncOps {
     } catch (err) {
       try {
         this.db.close();
-      } catch {}
+      } catch (closeErr) {
+        log.debug("memory reindex: failed to close temp db during rollback", {
+          error: String(closeErr),
+        });
+      }
       await this.removeIndexFiles(tempDbPath);
       restoreOriginalState();
       throw err;
@@ -1154,7 +1178,9 @@ export abstract class MemoryManagerSyncOps {
     if (this.fts.enabled && this.fts.available) {
       try {
         this.db.exec(`DELETE FROM ${FTS_TABLE}`);
-      } catch {}
+      } catch (err) {
+        log.debug("memory sync: failed to clear FTS table during reset", { error: String(err) });
+      }
     }
     this.dropVectorTable();
     this.vector.dims = undefined;
