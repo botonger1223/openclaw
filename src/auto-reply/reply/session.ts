@@ -509,7 +509,9 @@ export async function initSessionState(params: {
               agentId: resolveSessionAgentId({ sessionKey, config: cfg }),
             },
           )
-          .catch(() => {});
+          .catch((err) => {
+            log.debug("session_end hook failed", { error: String(err) });
+          });
       }
     }
 
@@ -526,7 +528,9 @@ export async function initSessionState(params: {
             agentId: resolveSessionAgentId({ sessionKey, config: cfg }),
           },
         )
-        .catch(() => {});
+        .catch((err) => {
+          log.debug("session_start hook failed", { error: String(err) });
+        });
     }
   }
 

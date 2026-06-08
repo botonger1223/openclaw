@@ -20,6 +20,7 @@ import {
 import type { sendMessageDiscord } from "../../discord/send.js";
 import { createInternalHookEvent, triggerInternalHook } from "../../hooks/internal-hooks.js";
 import type { sendMessageIMessage } from "../../imessage/send.js";
+import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { getAgentScopedMediaLocalRoots } from "../../media/local-roots.js";
 import { getGlobalHookRunner } from "../../plugins/hook-runner-global.js";
 import { markdownToSignalTextChunks, type SignalTextStyleRange } from "../../signal/format.js";
@@ -33,6 +34,8 @@ import type { OutboundIdentity } from "./identity.js";
 import type { NormalizedOutboundPayload } from "./payloads.js";
 import { normalizeReplyPayloadsForDelivery } from "./payloads.js";
 import type { OutboundChannel } from "./targets.js";
+
+const log = createSubsystemLogger("outbound/deliver");
 
 export type { NormalizedOutboundPayload } from "./payloads.js";
 export { normalizeOutboundPayloads } from "./payloads.js";
@@ -472,7 +475,9 @@ async function deliverOutboundPayloadsCore(
               conversationId: to,
             },
           )
-          .catch(() => {});
+          .catch((err) => {
+            log.debug("message_sent hook failed", { error: String(err) });
+          });
       }
       if (!sessionKeyForInternalHooks) {
         return;
@@ -488,7 +493,9 @@ async function deliverOutboundPayloadsCore(
           conversationId: to,
           messageId: params.messageId,
         }),
-      ).catch(() => {});
+      ).catch((err) => {
+        log.debug("internal message_sent hook failed", { error: String(err) });
+      });
     };
     try {
       throwIfAborted(abortSignal);
