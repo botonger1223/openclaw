@@ -3,14 +3,28 @@ import type { GatewayAuthResult } from "./auth.js";
 import { readJsonBody } from "./hooks.js";
 
 /**
- * Apply baseline security headers that are safe for all response types (API JSON,
- * HTML pages, static assets, SSE streams). Headers that restrict framing or set a
- * Content-Security-Policy are intentionally omitted here because some handlers
- * (canvas host, A2UI) serve content that may be loaded inside frames.
+ * Apply baseline security headers for all response types (API JSON, HTML pages,
+ * static assets, SSE streams).
+ *
+ * Framing is denied by default to prevent clickjacking on API and UI endpoints.
+ * Handlers that intentionally serve frameable content (canvas host, A2UI) should
+ * call {@link allowFraming} after this function to remove the restriction.
  */
 export function setDefaultSecurityHeaders(res: ServerResponse) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+}
+
+/**
+ * Remove the frame-denial header set by {@link setDefaultSecurityHeaders}.
+ * Call this in handlers that intentionally serve content inside iframes
+ * (canvas host, A2UI).
+ */
+export function allowFraming(res: ServerResponse) {
+  res.removeHeader("X-Frame-Options");
 }
 
 export function sendJson(res: ServerResponse, status: number, body: unknown) {
