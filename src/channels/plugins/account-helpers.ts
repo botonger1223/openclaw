@@ -29,3 +29,46 @@ export function createAccountListHelpers(channelKey: string) {
 
   return { listConfiguredAccountIds, listAccountIds, resolveDefaultAccountId };
 }
+
+/**
+ * Look up per-account config from `cfg.channels[channelKey].accounts[accountId]`.
+ */
+export function resolveChannelAccountConfig<T>(
+  cfg: OpenClawConfig,
+  channelKey: string,
+  accountId: string,
+): T | undefined {
+  const channel = cfg.channels?.[channelKey];
+  const accounts = (channel as Record<string, unknown> | undefined)?.accounts;
+  if (!accounts || typeof accounts !== "object") {
+    return undefined;
+  }
+  return (accounts as Record<string, unknown>)[accountId] as T | undefined;
+}
+
+/**
+ * Merge channel-level config (without `accounts`) with per-account overrides.
+ */
+export function mergeChannelAccountConfig<T extends Record<string, unknown>>(
+  cfg: OpenClawConfig,
+  channelKey: string,
+  accountId: string,
+): T {
+  const channel = (cfg.channels?.[channelKey] ?? {}) as T & { accounts?: unknown };
+  const { accounts: _ignored, ...base } = channel;
+  const account = resolveChannelAccountConfig<Partial<T>>(cfg, channelKey, accountId) ?? {};
+  return { ...base, ...account } as T;
+}
+
+/**
+ * Create a `listEnabled*Accounts` function from an ID lister and account resolver.
+ */
+export function createEnabledAccountsLister<R extends { enabled: boolean }>(
+  listIds: (cfg: OpenClawConfig) => string[],
+  resolveAccount: (params: { cfg: OpenClawConfig; accountId: string }) => R,
+): (cfg: OpenClawConfig) => R[] {
+  return (cfg) =>
+    listIds(cfg)
+      .map((accountId) => resolveAccount({ cfg, accountId }))
+      .filter((account) => account.enabled);
+}
