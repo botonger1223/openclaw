@@ -54,7 +54,7 @@ import {
   resolveHookChannel,
   resolveHookDeliver,
 } from "./hooks.js";
-import { sendGatewayAuthFailure, setDefaultSecurityHeaders } from "./http-common.js";
+import { allowFraming, sendGatewayAuthFailure, setDefaultSecurityHeaders } from "./http-common.js";
 import { getBearerToken } from "./http-utils.js";
 import { handleOpenAiHttpRequest } from "./openai-http.js";
 import { handleOpenResponsesHttpRequest } from "./openresponses-http.js";
@@ -548,6 +548,8 @@ export function createGatewayHttpServer(opts: {
             return;
           }
         }
+        // Canvas and A2UI content may be loaded inside iframes.
+        allowFraming(res);
         if (await handleA2uiHttpRequest(req, res)) {
           return;
         }
