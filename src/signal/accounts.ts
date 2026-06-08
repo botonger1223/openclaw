@@ -1,4 +1,8 @@
-import { createAccountListHelpers } from "../channels/plugins/account-helpers.js";
+import {
+  createAccountListHelpers,
+  createEnabledAccountsLister,
+  mergeChannelAccountConfig,
+} from "../channels/plugins/account-helpers.js";
 import type { OpenClawConfig } from "../config/config.js";
 import type { SignalAccountConfig } from "../config/types.js";
 import { normalizeAccountId } from "../routing/session-key.js";
@@ -12,28 +16,11 @@ export type ResolvedSignalAccount = {
   config: SignalAccountConfig;
 };
 
-const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers("signal");
+const CHANNEL_KEY = "signal";
+
+const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers(CHANNEL_KEY);
 export const listSignalAccountIds = listAccountIds;
 export const resolveDefaultSignalAccountId = resolveDefaultAccountId;
-
-function resolveAccountConfig(
-  cfg: OpenClawConfig,
-  accountId: string,
-): SignalAccountConfig | undefined {
-  const accounts = cfg.channels?.signal?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  return accounts[accountId] as SignalAccountConfig | undefined;
-}
-
-function mergeSignalAccountConfig(cfg: OpenClawConfig, accountId: string): SignalAccountConfig {
-  const { accounts: _ignored, ...base } = (cfg.channels?.signal ?? {}) as SignalAccountConfig & {
-    accounts?: unknown;
-  };
-  const account = resolveAccountConfig(cfg, accountId) ?? {};
-  return { ...base, ...account };
-}
 
 export function resolveSignalAccount(params: {
   cfg: OpenClawConfig;
@@ -41,7 +28,7 @@ export function resolveSignalAccount(params: {
 }): ResolvedSignalAccount {
   const accountId = normalizeAccountId(params.accountId);
   const baseEnabled = params.cfg.channels?.signal?.enabled !== false;
-  const merged = mergeSignalAccountConfig(params.cfg, accountId);
+  const merged = mergeChannelAccountConfig<SignalAccountConfig>(params.cfg, CHANNEL_KEY, accountId);
   const accountEnabled = merged.enabled !== false;
   const enabled = baseEnabled && accountEnabled;
   const host = merged.httpHost?.trim() || "127.0.0.1";
@@ -65,8 +52,7 @@ export function resolveSignalAccount(params: {
   };
 }
 
-export function listEnabledSignalAccounts(cfg: OpenClawConfig): ResolvedSignalAccount[] {
-  return listSignalAccountIds(cfg)
-    .map((accountId) => resolveSignalAccount({ cfg, accountId }))
-    .filter((account) => account.enabled);
-}
+export const listEnabledSignalAccounts = createEnabledAccountsLister(
+  listSignalAccountIds,
+  resolveSignalAccount,
+);

@@ -1,4 +1,8 @@
-import { createAccountListHelpers } from "../channels/plugins/account-helpers.js";
+import {
+  createAccountListHelpers,
+  createEnabledAccountsLister,
+  mergeChannelAccountConfig,
+} from "../channels/plugins/account-helpers.js";
 import type { OpenClawConfig } from "../config/config.js";
 import type { IMessageAccountConfig } from "../config/types.js";
 import { normalizeAccountId } from "../routing/session-key.js";
@@ -11,27 +15,11 @@ export type ResolvedIMessageAccount = {
   configured: boolean;
 };
 
-const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers("imessage");
+const CHANNEL_KEY = "imessage";
+
+const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers(CHANNEL_KEY);
 export const listIMessageAccountIds = listAccountIds;
 export const resolveDefaultIMessageAccountId = resolveDefaultAccountId;
-
-function resolveAccountConfig(
-  cfg: OpenClawConfig,
-  accountId: string,
-): IMessageAccountConfig | undefined {
-  const accounts = cfg.channels?.imessage?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  return accounts[accountId] as IMessageAccountConfig | undefined;
-}
-
-function mergeIMessageAccountConfig(cfg: OpenClawConfig, accountId: string): IMessageAccountConfig {
-  const { accounts: _ignored, ...base } = (cfg.channels?.imessage ??
-    {}) as IMessageAccountConfig & { accounts?: unknown };
-  const account = resolveAccountConfig(cfg, accountId) ?? {};
-  return { ...base, ...account };
-}
 
 export function resolveIMessageAccount(params: {
   cfg: OpenClawConfig;
@@ -39,7 +27,11 @@ export function resolveIMessageAccount(params: {
 }): ResolvedIMessageAccount {
   const accountId = normalizeAccountId(params.accountId);
   const baseEnabled = params.cfg.channels?.imessage?.enabled !== false;
-  const merged = mergeIMessageAccountConfig(params.cfg, accountId);
+  const merged = mergeChannelAccountConfig<IMessageAccountConfig>(
+    params.cfg,
+    CHANNEL_KEY,
+    accountId,
+  );
   const accountEnabled = merged.enabled !== false;
   const configured = Boolean(
     merged.cliPath?.trim() ||
@@ -66,8 +58,7 @@ export function resolveIMessageAccount(params: {
   };
 }
 
-export function listEnabledIMessageAccounts(cfg: OpenClawConfig): ResolvedIMessageAccount[] {
-  return listIMessageAccountIds(cfg)
-    .map((accountId) => resolveIMessageAccount({ cfg, accountId }))
-    .filter((account) => account.enabled);
-}
+export const listEnabledIMessageAccounts = createEnabledAccountsLister(
+  listIMessageAccountIds,
+  resolveIMessageAccount,
+);

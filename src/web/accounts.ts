@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createAccountListHelpers } from "../channels/plugins/account-helpers.js";
+import {
+  createAccountListHelpers,
+  createEnabledAccountsLister,
+  resolveChannelAccountConfig,
+} from "../channels/plugins/account-helpers.js";
 import type { OpenClawConfig } from "../config/config.js";
 import { resolveOAuthDir } from "../config/paths.js";
 import type { DmPolicy, GroupPolicy, WhatsAppAccountConfig } from "../config/types.js";
@@ -30,8 +34,10 @@ export type ResolvedWhatsAppAccount = {
   debounceMs?: number;
 };
 
+const CHANNEL_KEY = "whatsapp";
+
 const { listConfiguredAccountIds, listAccountIds, resolveDefaultAccountId } =
-  createAccountListHelpers("whatsapp");
+  createAccountListHelpers(CHANNEL_KEY);
 export const listWhatsAppAccountIds = listAccountIds;
 export const resolveDefaultWhatsAppAccountId = resolveDefaultAccountId;
 
@@ -68,12 +74,7 @@ function resolveAccountConfig(
   cfg: OpenClawConfig,
   accountId: string,
 ): WhatsAppAccountConfig | undefined {
-  const accounts = cfg.channels?.whatsapp?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  const entry = accounts[accountId] as WhatsAppAccountConfig | undefined;
-  return entry;
+  return resolveChannelAccountConfig<WhatsAppAccountConfig>(cfg, CHANNEL_KEY, accountId);
 }
 
 function resolveDefaultAuthDir(accountId: string): string {
@@ -151,8 +152,7 @@ export function resolveWhatsAppAccount(params: {
   };
 }
 
-export function listEnabledWhatsAppAccounts(cfg: OpenClawConfig): ResolvedWhatsAppAccount[] {
-  return listWhatsAppAccountIds(cfg)
-    .map((accountId) => resolveWhatsAppAccount({ cfg, accountId }))
-    .filter((account) => account.enabled);
-}
+export const listEnabledWhatsAppAccounts = createEnabledAccountsLister(
+  listWhatsAppAccountIds,
+  resolveWhatsAppAccount,
+);

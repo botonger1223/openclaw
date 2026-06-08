@@ -1,5 +1,10 @@
 import { createAccountActionGate } from "../channels/plugins/account-action-gate.js";
-import { createAccountListHelpers } from "../channels/plugins/account-helpers.js";
+import {
+  createAccountListHelpers,
+  createEnabledAccountsLister,
+  mergeChannelAccountConfig,
+  resolveChannelAccountConfig,
+} from "../channels/plugins/account-helpers.js";
 import type { OpenClawConfig } from "../config/config.js";
 import type { DiscordAccountConfig, DiscordActionConfig } from "../config/types.js";
 import { normalizeAccountId } from "../routing/session-key.js";
@@ -14,28 +19,11 @@ export type ResolvedDiscordAccount = {
   config: DiscordAccountConfig;
 };
 
-const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers("discord");
+const CHANNEL_KEY = "discord";
+
+const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers(CHANNEL_KEY);
 export const listDiscordAccountIds = listAccountIds;
 export const resolveDefaultDiscordAccountId = resolveDefaultAccountId;
-
-function resolveAccountConfig(
-  cfg: OpenClawConfig,
-  accountId: string,
-): DiscordAccountConfig | undefined {
-  const accounts = cfg.channels?.discord?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  return accounts[accountId] as DiscordAccountConfig | undefined;
-}
-
-function mergeDiscordAccountConfig(cfg: OpenClawConfig, accountId: string): DiscordAccountConfig {
-  const { accounts: _ignored, ...base } = (cfg.channels?.discord ?? {}) as DiscordAccountConfig & {
-    accounts?: unknown;
-  };
-  const account = resolveAccountConfig(cfg, accountId) ?? {};
-  return { ...base, ...account };
-}
 
 export function createDiscordActionGate(params: {
   cfg: OpenClawConfig;
@@ -44,7 +32,11 @@ export function createDiscordActionGate(params: {
   const accountId = normalizeAccountId(params.accountId);
   return createAccountActionGate({
     baseActions: params.cfg.channels?.discord?.actions,
-    accountActions: resolveAccountConfig(params.cfg, accountId)?.actions,
+    accountActions: resolveChannelAccountConfig<DiscordAccountConfig>(
+      params.cfg,
+      CHANNEL_KEY,
+      accountId,
+    )?.actions,
   });
 }
 
@@ -54,7 +46,11 @@ export function resolveDiscordAccount(params: {
 }): ResolvedDiscordAccount {
   const accountId = normalizeAccountId(params.accountId);
   const baseEnabled = params.cfg.channels?.discord?.enabled !== false;
-  const merged = mergeDiscordAccountConfig(params.cfg, accountId);
+  const merged = mergeChannelAccountConfig<DiscordAccountConfig>(
+    params.cfg,
+    CHANNEL_KEY,
+    accountId,
+  );
   const accountEnabled = merged.enabled !== false;
   const enabled = baseEnabled && accountEnabled;
   const tokenResolution = resolveDiscordToken(params.cfg, { accountId });
@@ -68,8 +64,7 @@ export function resolveDiscordAccount(params: {
   };
 }
 
-export function listEnabledDiscordAccounts(cfg: OpenClawConfig): ResolvedDiscordAccount[] {
-  return listDiscordAccountIds(cfg)
-    .map((accountId) => resolveDiscordAccount({ cfg, accountId }))
-    .filter((account) => account.enabled);
-}
+export const listEnabledDiscordAccounts = createEnabledAccountsLister(
+  listDiscordAccountIds,
+  resolveDiscordAccount,
+);
